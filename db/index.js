@@ -13,11 +13,6 @@ mongoose
   .then((x) => {
     const dbName = x.connections[0].name;
     console.log(`Connected to Mongo! Database name: "${dbName}"`);
-    // TEMPORARY: to be removed once the transfer is done
-    require("../utils/transferAccount")(
-      "65cddff78c44483a02137247",
-      "6b2f83a409404ef24d0025aa"
-    ).catch((err) => console.error("[transfer] failed", err));
   })
   .catch((err) => {
     console.error("Error connecting to mongo: ", err);
