@@ -13,10 +13,6 @@ mongoose
   .then((x) => {
     const dbName = x.connections[0].name;
     console.log(`Connected to Mongo! Database name: "${dbName}"`);
-    // TEMPORARY: to be removed once the old account is found
-    require("../utils/listAccounts")().catch((err) =>
-      console.error("[accounts] failed", err)
-    );
   })
   .catch((err) => {
     console.error("Error connecting to mongo: ", err);
