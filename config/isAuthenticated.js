@@ -1,4 +1,3 @@
-const express = require("express");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User.model");
 
@@ -8,16 +7,21 @@ async function isAuthenticated(req, res, next) {
     // checks if there is an Authorisation header
     const authHeader = req.headers.authorization;
     if (!authHeader) {
-      return res.status(401).json({ error: "No token provided" });
+      return res.status(401).json({ message: "No token provided" });
     }
 
     //extracts the JWT token by removing the Bearer prefix
     const token = authHeader.replace("Bearer ", "");
 
     // verifies the JWT token, if the token is valid, it returns the payload
-    const payload = jwt.verify(token, process.env.TOKEN_SECRET, {
-      algorithms: ["HS256"],
-    });
+    let payload;
+    try {
+      payload = jwt.verify(token, process.env.TOKEN_SECRET, {
+        algorithms: ["HS256"],
+      });
+    } catch (error) {
+      return res.status(401).json({ message: "Invalid or expired token" });
+    }
 
     // find the corresponding user in the DB
     const authenticatedUser = await User.findById(payload._id);

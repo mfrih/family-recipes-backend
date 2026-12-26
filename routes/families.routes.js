@@ -3,7 +3,6 @@ const router = express.Router();
 const Family = require("../models/Family.model");
 const Recipe = require("../models/Recipe.model");
 const isAuthenticated = require("../config/isAuthenticated");
-// ? const { updateSearchIndex } = require("../models/User.model"); Pourquoi ce truc a-t-il été rajouté automatiquement ?
 
 // ! ALL ROUTES ARE PREFIXED BY /api/families
 
@@ -23,11 +22,14 @@ router.get("/my-families", isAuthenticated, async (req, res, next) => {
 router.get("/:familyId", isAuthenticated, async (req, res, next) => {
   try {
     const { familyId } = req.params;
-    const family = await Family.findById(familyId);
-    res.status(200).json(family);
+    const family = await Family.findOne({
+      _id: familyId,
+      members: req.user._id,
+    });
     if (!family) {
       return res.status(404).json({ message: "Couldn't find family" });
     }
+    res.status(200).json(family);
   } catch (error) {
     next(error);
   }
@@ -38,7 +40,10 @@ router.get("/:familyId", isAuthenticated, async (req, res, next) => {
 router.get("/:familyId/members", isAuthenticated, async (req, res, next) => {
   try {
     const { familyId } = req.params;
-    const searchedFamily = await Family.findById(familyId).populate("members");
+    const searchedFamily = await Family.findOne({
+      _id: familyId,
+      members: req.user._id,
+    }).populate("members");
     if (!searchedFamily) {
       return res.status(404).json({ message: "Couldn't find family" });
     }
@@ -112,7 +117,7 @@ router.put(
       const updatedfamily = await Family.findOneAndUpdate(
         { _id: familyId, admins: { $in: [req.user._id] } },
         { $addToSet: { members: addedUserId } },
-        { new: true }
+        { returnDocument: "after" }
       );
 
       if (!updatedfamily) {
@@ -143,9 +148,14 @@ router.put(
           .json({ message: "there is no user to remove from the family" });
       }
       const updatedfamily = await Family.findOneAndUpdate(
-        { _id: familyId, admins: { $in: [req.user._id] } },
-        { $pull: { members: removedUserId } },
-        { new: true }
+        {
+          _id: familyId,
+          admins: { $in: [req.user._id] },
+          // the creator can't be removed, otherwise nobody could manage the family
+          creatorId: { $ne: removedUserId },
+        },
+        { $pull: { members: removedUserId, admins: removedUserId } },
+        { returnDocument: "after" }
       );
 
       if (!updatedfamily) {
@@ -154,7 +164,7 @@ router.put(
 
       return res.status(202).json(updatedfamily);
     } catch (error) {
-      error(next);
+      next(error);
     }
   }
 );
@@ -164,12 +174,16 @@ router.put(
 router.get("/:familyId/recipes", isAuthenticated, async (req, res, next) => {
   try {
     const { familyId } = req.params;
+    const isMember = await Family.exists({
+      _id: familyId,
+      members: req.user._id,
+    });
+    if (!isMember) {
+      return res.status(404).json({ message: "Couldn't find family" });
+    }
     const allRecipes = await Recipe.find({ familyId: familyId }).populate(
       "creatorId"
     );
-    if (!allRecipes) {
-      return res.status(404).json({ message: "Couldn't find any recipes" });
-    }
     res.status(200).json(allRecipes);
   } catch (error) {
     next(error);

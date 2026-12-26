@@ -5,13 +5,16 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const isAuthenticated = require("../config/isAuthenticated");
 
+const isFilledString = (value) =>
+  typeof value === "string" && value.trim() !== "";
+
 // ! everything is prefixed with /auth //
 
 router.post("/signup", async (req, res, next) => {
   try {
     const { email, password, username } = req.body;
     // check for empty fields
-    if (!email || !password || !username) {
+    if (![email, password, username].every(isFilledString)) {
       return res
         .status(400)
         .json({ message: "All these fields are mandatory for signup" });
@@ -26,7 +29,7 @@ router.post("/signup", async (req, res, next) => {
     if (usernameExisting) {
       return res.status(400).json({ message: "This username already exists" });
     }
-    // hash the password using jwt
+    // hash the password using bcrypt
     const hashedPassword = await bcrypt.hash(password, 12);
     // create the signed-up user
     const signedUpUser = await User.create({
@@ -34,7 +37,9 @@ router.post("/signup", async (req, res, next) => {
       password: hashedPassword,
       username,
     });
-    return res.status(201).json(signedUpUser);
+    // never send the password hash back
+    const { password: _password, ...publicUser } = signedUpUser.toObject();
+    return res.status(201).json(publicUser);
   } catch (error) {
     next(error);
   }
@@ -45,7 +50,7 @@ router.post("/login", async (req, res, next) => {
     const { email, password } = req.body;
 
     //check for empty fields
-    if (!email || !password) {
+    if (![email, password].every(isFilledString)) {
       return res
         .status(400)
         .json({ message: "All these fields are mandatory for login" });
